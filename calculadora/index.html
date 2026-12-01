@@ -1,1 +1,228 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Calculator</title>
+    <link rel="manifest" href="manifest.json">
+    <meta name="theme-color" content="#000000">
+    
+    <!-- CSS INTEGRADO -->
+    <style>
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+            -webkit-tap-highlight-color: transparent; /* Quita el flash azul al tocar en móvil */
+        }
 
+        body {
+            background-color: #000;
+            color: #fff;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            height: 100vh;
+            overflow: hidden;
+        }
+
+        .container {
+            width: 100%;
+            max-width: 400px;
+            height: 100%;
+            display: flex;
+            flex-direction: column;
+            padding: 20px;
+            transition: opacity 0.3s ease;
+        }
+
+        .hidden {
+            display: none !important;
+        }
+
+        /* --- ESTILOS CALCULADORA --- */
+        .display {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            justify-content: flex-end;
+            align-items: flex-end;
+            padding-bottom: 20px;
+        }
+
+        .history {
+            font-size: 1.5rem;
+            color: #888;
+            min-height: 2rem;
+        }
+
+        .result {
+            font-size: 4rem;
+            font-weight: 300;
+            white-space: nowrap;
+            overflow-x: auto;
+        }
+
+        .keypad {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 15px;
+        }
+
+        .btn {
+            background-color: #333;
+            color: #fff;
+            border: none;
+            border-radius: 50px;
+            font-size: 1.8rem;
+            height: 75px;
+            cursor: pointer;
+            transition: background 0.2s;
+            user-select: none;
+        }
+
+        .btn:active {
+            background-color: #555;
+        }
+
+        .btn.func {
+            color: #ff9f0a;
+            background-color: #222;
+        }
+
+        .btn.op {
+            background-color: #ff9f0a;
+            color: #fff;
+        }
+
+        .btn.op:active {
+            background-color: #cc7f08;
+        }
+
+        .btn.equal {
+            background-color: #ff9f0a;
+            grid-column: span 1;
+        }
+
+        /* --- ESTILOS BÓVEDA SECRETA --- */
+        #secret-screen {
+            background-color: #111;
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            z-index: 10;
+            padding: 20px;
+            justify-content: flex-start;
+        }
+
+        .secret-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            border-bottom: 1px solid #333;
+            padding-bottom: 15px;
+            margin-bottom: 20px;
+        }
+
+        .btn-close {
+            background: transparent;
+            color: #ff9f0a;
+            border: 1px solid #ff9f0a;
+            border-radius: 50%;
+            width: 40px;
+            height: 40px;
+            font-size: 1.2rem;
+            cursor: pointer;
+        }
+
+        .formulas-list {
+            overflow-y: auto;
+            flex: 1;
+            padding-bottom: 50px;
+        }
+
+        .formula-card {
+            background-color: #1c1c1e;
+            padding: 15px;
+            border-radius: 12px;
+            margin-bottom: 15px;
+            border-left: 4px solid #ff9f0a;
+        }
+
+        .formula-card h3 {
+            color: #ff9f0a;
+            font-size: 1.1rem;
+            margin-bottom: 5px;
+        }
+
+        .formula-card p {
+            color: #ccc;
+            font-size: 1rem;
+            line-height: 1.4;
+        }
+    </style>
+</head>
+<body>
+
+    <!-- PANTALLA DE LA CALCULADORA -->
+    <div id="calculator-screen" class="container">
+        <div class="display">
+            <div id="history" class="history"></div>
+            <div id="result" class="result">0</div>
+        </div>
+
+        <div class="keypad">
+            <button class="btn func" onclick="clearAll()">C</button>
+            <button class="btn func" onclick="deleteLast()">⌫</button>
+            <button class="btn func" onclick="appendOperator('%')">%</button>
+            <button class="btn op" onclick="appendOperator('/')">÷</button>
+
+            <button class="btn" onclick="appendNumber('7')">7</button>
+            <button class="btn" onclick="appendNumber('8')">8</button>
+            <button class="btn" onclick="appendNumber('9')">9</button>
+            <button class="btn op" onclick="appendOperator('*')">×</button>
+
+            <button class="btn" onclick="appendNumber('4')">4</button>
+            <button class="btn" onclick="appendNumber('5')">5</button>
+            <button class="btn" onclick="appendNumber('6')">6</button>
+            <button class="btn op" onclick="appendOperator('-')">−</button>
+
+            <button class="btn" onclick="appendNumber('1')">1</button>
+            <button class="btn" onclick="appendNumber('2')">2</button>
+            <button class="btn" onclick="appendNumber('3')">3</button>
+            <button class="btn op" onclick="appendOperator('+')">+</button>
+
+            <button class="btn func" onclick="appendOperator('(')">(</button>
+            <button class="btn" onclick="appendNumber('0')">0</button>
+            <button class="btn" onclick="appendNumber('.')">.</button>
+            <button class="btn equal" onclick="calculate()">=</button>
+        </div>
+    </div>
+
+    <!-- PANTALLA SECRETA (BÓVEDA) -->
+    <div id="secret-screen" class="container hidden">
+        <div class="secret-header">
+            <h2>🔒 Bóveda de Fórmulas</h2>
+            <button onclick="closeVault()" class="btn-close">X</button>
+        </div>
+        <div class="formulas-list" id="formulas-container">
+            <!-- Aquí se inyectan las fórmulas desde el JS -->
+        </div>
+    </div>
+
+    <!-- ENLACE AL JS -->
+    <script src="app.js"></script>
+    
+    <script>
+        // Registrar el Service Worker para PWA
+        if ('serviceWorker' in navigator) {
+            navigator.serviceWorker.register('sw.js')
+            .then(reg => console.log('SW registrado'))
+            .catch(err => console.log('Error SW:', err));
+        }
+    </script>
+</body>
+</html>

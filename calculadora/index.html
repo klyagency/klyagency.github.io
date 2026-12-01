@@ -1,228 +1,809 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="es">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-    <title>Calculator</title>
-    <link rel="manifest" href="manifest.json">
-    <meta name="theme-color" content="#000000">
-    
-    <!-- CSS INTEGRADO -->
-    <style>
-        * {
-            box-sizing: border-box;
-            margin: 0;
-            padding: 0;
-            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
-            -webkit-tap-highlight-color: transparent; /* Quita el flash azul al tocar en móvil */
-        }
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#000000">
+  <meta name="description" content="Calculadora ligera con un espacio personal de fórmulas.">
+  <meta name="color-scheme" content="dark">
+  <link rel="manifest" href="/manifest.json">
+  <title>Calculator</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      font-synthesis: none;
+      text-rendering: optimizeLegibility;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    [hidden] { display: none !important; }
+    html, body { height: 100%; }
+    body {
+      background: #000;
+      color: #fff;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      min-height: 100dvh;
+      overflow: hidden;
+      -webkit-tap-highlight-color: transparent;
+      padding: max(0px, env(safe-area-inset-top)) 0 max(0px, env(safe-area-inset-bottom));
+    }
+    button, input { font: inherit; }
+    button { cursor: pointer; -webkit-tap-highlight-color: transparent; }
 
-        body {
-            background-color: #000;
-            color: #fff;
-            display: flex;
-            justify-content: center;
-            align-items: center;
-            height: 100vh;
-            overflow: hidden;
-        }
+    .container {
+      width: 100%;
+      max-width: 400px;
+      height: 100%;
+      display: flex;
+      flex-direction: column;
+      padding: 20px;
+    }
+    .hidden { display: none !important; }
 
-        .container {
-            width: 100%;
-            max-width: 400px;
-            height: 100%;
-            display: flex;
-            flex-direction: column;
-            padding: 20px;
-            transition: opacity 0.3s ease;
-        }
+    /* ── Display ── */
+    .display {
+      flex: 1; min-height: 0;
+      display: flex; flex-direction: column;
+      justify-content: flex-end; align-items: flex-end;
+      padding-bottom: 16px; overflow: hidden;
+    }
+    .history {
+      font-size: 1.3rem; color: #888; min-height: 1.8rem;
+      max-width: 100%; overflow-x: auto; white-space: nowrap;
+    }
+    .result {
+      font-size: clamp(2.5rem, 14vw, 4rem); font-weight: 300;
+      max-width: 100%; white-space: nowrap; overflow-x: auto;
+      font-variant-numeric: tabular-nums;
+    }
+    .result.is-error { color: #ff6259; font-size: clamp(1.2rem, 8vw, 1.8rem); }
 
-        .hidden {
-            display: none !important;
-        }
+    /* ── Teclado ── */
+    .keypad { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; }
+    .btn {
+      background: #333; color: #fff; border: 0; border-radius: 50px;
+      font-size: 1.7rem; aspect-ratio: 1/1; max-height: 74px;
+      user-select: none;
+    }
+    .btn:active { background: #555; }
+    .btn.func { color: #ff9f0a; background: #222; }
+    .btn.func:active { background: #3a3a3a; }
+    .btn.op, .btn.equal { background: #ff9f0a; color: #fff; }
+    .btn.op:active, .btn.equal:active { background: #cc7f08; }
 
-        /* --- ESTILOS CALCULADORA --- */
-        .display {
-            flex: 1;
-            display: flex;
-            flex-direction: column;
-            justify-content: flex-end;
-            align-items: flex-end;
-            padding-bottom: 20px;
-        }
+    /* ── Bóveda secreta ── */
+    #secret-screen {
+      background: #111; position: absolute; inset: 0; z-index: 10;
+      padding: 20px; justify-content: flex-start;
+      max-width: 500px; margin: 0 auto;
+    }
+    .secret-header {
+      display: flex; justify-content: space-between; align-items: center;
+      border-bottom: 1px solid #333; padding-bottom: 15px;
+      margin-bottom: 15px; gap: 12px;
+    }
+    .secret-header h2 { font-size: 1.2rem; color: #ff9f0a; }
+    .btn-close {
+      background: transparent; color: #ff9f0a; border: 1px solid #ff9f0a;
+      border-radius: 50%; width: 38px; height: 38px;
+      font-size: 1.2rem; flex-shrink: 0;
+    }
+    .btn-close:active { background: #2a2a2a; }
 
-        .history {
-            font-size: 1.5rem;
-            color: #888;
-            min-height: 2rem;
-        }
+    /* Toolbar de búsqueda + añadir */
+    .vault-toolbar { display: flex; gap: 10px; margin-bottom: 14px; }
+    .vault-input {
+      flex: 1; background: #2c2c2e; border: 1px solid #444;
+      color: #fff; padding: 10px 12px; border-radius: 10px; font-size: 0.9rem;
+    }
+    .vault-input::placeholder { color: #888; }
+    .vault-add-btn {
+      background: #ff9f0a; color: #fff; border: none;
+      padding: 10px 14px; border-radius: 10px; font-size: 0.85rem;
+      font-weight: 600; white-space: nowrap;
+    }
+    .vault-add-btn:active { background: #cc7f08; }
 
-        .result {
-            font-size: 4rem;
-            font-weight: 300;
-            white-space: nowrap;
-            overflow-x: auto;
-        }
+    /* Formulario */
+    .form-card {
+      background: #1c1c1e; border: 1px solid #333; border-radius: 12px;
+      padding: 15px; margin-bottom: 14px;
+    }
+    .form-card h3 { color: #ff9f0a; font-size: 1rem; margin-bottom: 12px; }
+    .form-grid { display: flex; flex-direction: column; gap: 10px; }
+    .field-label { display: flex; flex-direction: column; gap: 5px; color: #aaa; font-size: 0.8rem; }
+    .field-label input {
+      background: #2c2c2e; border: 1px solid #444; color: #fff;
+      padding: 9px 12px; border-radius: 9px; font-size: 0.9rem;
+    }
+    .field-label input::placeholder { color: #777; }
+    .form-status { min-height: 1.2em; margin: 8px 0 0; color: #ff6259; font-size: 0.78rem; }
+    .form-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 10px; }
+    .form-actions button {
+      padding: 9px 14px; border-radius: 10px; font-size: 0.85rem; font-weight: 600; border: none;
+    }
+    .btn-quiet { background: #2c2c2e; color: #eee; border: 1px solid #444 !important; }
+    .btn-primary { background: #ff9f0a; color: #fff; }
 
-        .keypad {
-            display: grid;
-            grid-template-columns: repeat(4, 1fr);
-            gap: 15px;
-        }
+    /* Lista de fórmulas */
+    .formulas-list { overflow-y: auto; flex: 1; padding-bottom: 40px; display: flex; flex-direction: column; gap: 14px; }
+    .note-card {
+      background: #1c1c1e; padding: 15px; border-radius: 12px;
+      border-left: 4px solid #0a84ff;
+    }
+    .note-card.local { border-left-color: #ff9f0a; }
+    .note-card h3 { color: #0a84ff; font-size: 1.05rem; margin-bottom: 4px; }
+    .note-card.local h3 { color: #ff9f0a; }
+    .note-origin {
+      display: inline-block; color: #888; font-size: 0.65rem;
+      font-weight: 700; letter-spacing: 0.1em; text-transform: uppercase;
+      margin-bottom: 8px;
+    }
+    .note-card p {
+      color: #e5e5ea; font-size: 0.95rem; line-height: 1.55;
+      white-space: pre-wrap; overflow-wrap: anywhere;
+    }
+    .note-card .note-meta {
+      margin-top: 10px; padding-top: 8px; border-top: 1px solid #333;
+      color: #999; font-size: 0.8rem; line-height: 1.5; white-space: pre-wrap;
+    }
+    .delete-formula {
+      float: right; background: transparent; color: #999; border: none;
+      font-size: 0.75rem; padding: 2px 6px; border-radius: 6px;
+    }
+    .delete-formula:active { color: #ff837b; background: #33201e; }
 
-        .btn {
-            background-color: #333;
-            color: #fff;
-            border: none;
-            border-radius: 50px;
-            font-size: 1.8rem;
-            height: 75px;
-            cursor: pointer;
-            transition: background 0.2s;
-            user-select: none;
-        }
+    .empty-state {
+      background: #1a1a1c; border: 1px dashed #46464a; border-radius: 12px;
+      padding: 22px 17px; text-align: center; color: #c0c0c5;
+    }
+    .empty-state strong { display: block; color: #f4f4f5; margin-bottom: 7px; font-size: 0.95rem; }
+    .empty-state p { font-size: 0.82rem; line-height: 1.55; }
 
-        .btn:active {
-            background-color: #555;
-        }
+    .visually-hidden {
+      position: absolute; width: 1px; height: 1px; overflow: hidden;
+      clip: rect(0, 0, 0, 0); white-space: nowrap; clip-path: inset(50%);
+    }
 
-        .btn.func {
-            color: #ff9f0a;
-            background-color: #222;
-        }
-
-        .btn.op {
-            background-color: #ff9f0a;
-            color: #fff;
-        }
-
-        .btn.op:active {
-            background-color: #cc7f08;
-        }
-
-        .btn.equal {
-            background-color: #ff9f0a;
-            grid-column: span 1;
-        }
-
-        /* --- ESTILOS BÓVEDA SECRETA --- */
-        #secret-screen {
-            background-color: #111;
-            position: absolute;
-            top: 0;
-            left: 0;
-            width: 100%;
-            height: 100%;
-            z-index: 10;
-            padding: 20px;
-            justify-content: flex-start;
-        }
-
-        .secret-header {
-            display: flex;
-            justify-content: space-between;
-            align-items: center;
-            border-bottom: 1px solid #333;
-            padding-bottom: 15px;
-            margin-bottom: 20px;
-        }
-
-        .btn-close {
-            background: transparent;
-            color: #ff9f0a;
-            border: 1px solid #ff9f0a;
-            border-radius: 50%;
-            width: 40px;
-            height: 40px;
-            font-size: 1.2rem;
-            cursor: pointer;
-        }
-
-        .formulas-list {
-            overflow-y: auto;
-            flex: 1;
-            padding-bottom: 50px;
-        }
-
-        .formula-card {
-            background-color: #1c1c1e;
-            padding: 15px;
-            border-radius: 12px;
-            margin-bottom: 15px;
-            border-left: 4px solid #ff9f0a;
-        }
-
-        .formula-card h3 {
-            color: #ff9f0a;
-            font-size: 1.1rem;
-            margin-bottom: 5px;
-        }
-
-        .formula-card p {
-            color: #ccc;
-            font-size: 1rem;
-            line-height: 1.4;
-        }
-    </style>
+    @media (max-width: 410px) {
+      .container { padding: 14px; }
+      .keypad { gap: 9px; }
+      .btn { font-size: 1.5rem; }
+      .vault-toolbar { flex-direction: column; }
+      .vault-add-btn { width: 100%; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after {
+        animation-duration: .01ms !important;
+        transition-duration: .01ms !important;
+      }
+    }
+  </style>
 </head>
 <body>
 
-    <!-- PANTALLA DE LA CALCULADORA -->
-    <div id="calculator-screen" class="container">
-        <div class="display">
-            <div id="history" class="history"></div>
-            <div id="result" class="result">0</div>
-        </div>
+<!-- ══════════ PANTALLA CALCULADORA ══════════ -->
+<div id="calculator-screen" class="container">
+  <div class="display">
+    <div id="history" class="history"></div>
+    <output id="result" class="result" aria-live="polite" aria-atomic="true">0</output>
+  </div>
 
-        <div class="keypad">
-            <button class="btn func" onclick="clearAll()">C</button>
-            <button class="btn func" onclick="deleteLast()">⌫</button>
-            <button class="btn func" onclick="appendOperator('%')">%</button>
-            <button class="btn op" onclick="appendOperator('/')">÷</button>
+  <div class="keypad" role="group" aria-label="Teclado de la calculadora">
+    <button class="btn func" type="button" data-action="clear" aria-label="Borrar todo">AC</button>
+    <button class="btn func" type="button" data-action="backspace" aria-label="Borrar último carácter">⌫</button>
+    <button class="btn func" type="button" data-action="percent" aria-label="Porcentaje">%</button>
+    <button class="btn op" type="button" data-value="/" aria-label="Dividir">÷</button>
 
-            <button class="btn" onclick="appendNumber('7')">7</button>
-            <button class="btn" onclick="appendNumber('8')">8</button>
-            <button class="btn" onclick="appendNumber('9')">9</button>
-            <button class="btn op" onclick="appendOperator('*')">×</button>
+    <button class="btn" type="button" data-value="7">7</button>
+    <button class="btn" type="button" data-value="8">8</button>
+    <button class="btn" type="button" data-value="9">9</button>
+    <button class="btn op" type="button" data-value="*" aria-label="Multiplicar">×</button>
 
-            <button class="btn" onclick="appendNumber('4')">4</button>
-            <button class="btn" onclick="appendNumber('5')">5</button>
-            <button class="btn" onclick="appendNumber('6')">6</button>
-            <button class="btn op" onclick="appendOperator('-')">−</button>
+    <button class="btn" type="button" data-value="4">4</button>
+    <button class="btn" type="button" data-value="5">5</button>
+    <button class="btn" type="button" data-value="6">6</button>
+    <button class="btn op" type="button" data-value="-" aria-label="Restar">−</button>
 
-            <button class="btn" onclick="appendNumber('1')">1</button>
-            <button class="btn" onclick="appendNumber('2')">2</button>
-            <button class="btn" onclick="appendNumber('3')">3</button>
-            <button class="btn op" onclick="appendOperator('+')">+</button>
+    <button class="btn" type="button" data-value="1">1</button>
+    <button class="btn" type="button" data-value="2">2</button>
+    <button class="btn" type="button" data-value="3">3</button>
+    <button class="btn op" type="button" data-value="+" aria-label="Sumar">+</button>
 
-            <button class="btn func" onclick="appendOperator('(')">(</button>
-            <button class="btn" onclick="appendNumber('0')">0</button>
-            <button class="btn" onclick="appendNumber('.')">.</button>
-            <button class="btn equal" onclick="calculate()">=</button>
-        </div>
+    <button class="btn func" type="button" data-action="sign" aria-label="Cambiar signo">±</button>
+    <button class="btn" type="button" data-value="0">0</button>
+    <button class="btn" type="button" data-action="decimal" aria-label="Punto decimal">.</button>
+    <button class="btn equal" type="button" data-action="equals" aria-label="Calcular resultado">=</button>
+  </div>
+</div>
+
+<!-- ══════════ BÓVEDA SECRETA ══════════ -->
+<div id="secret-screen" class="container hidden" aria-labelledby="vaultTitle">
+  <div class="secret-header">
+    <h2 id="vaultTitle">🔒 Apuntes y Soluciones</h2>
+    <button id="closeVault" class="btn-close" type="button" aria-label="Cerrar bóveda">×</button>
+  </div>
+
+  <div class="vault-toolbar">
+    <label class="visually-hidden" for="formulaSearch">Buscar una fórmula</label>
+    <input id="formulaSearch" class="vault-input" type="search" placeholder="Buscar en tus fórmulas…" autocomplete="off">
+    <button id="showFormulaForm" class="vault-add-btn" type="button">＋ Añadir</button>
+  </div>
+
+  <form id="formulaForm" class="form-card" hidden>
+    <h3>Añadir a esta memoria</h3>
+    <div class="form-grid">
+      <label class="field-label" for="formulaTitle">Nombre
+        <input id="formulaTitle" class="vault-input" name="title" maxlength="80" required placeholder="Ej.: Área del círculo">
+      </label>
+      <label class="field-label" for="formulaExpression">Fórmula
+        <input id="formulaExpression" class="vault-input" name="formula" maxlength="240" required placeholder="Ej.: A = π × r²">
+      </label>
+      <label class="field-label" for="formulaNote">Nota (opcional)
+        <input id="formulaNote" class="vault-input" name="note" maxlength="240" placeholder="Una pista para recordarla">
+      </label>
     </div>
-
-    <!-- PANTALLA SECRETA (BÓVEDA) -->
-    <div id="secret-screen" class="container hidden">
-        <div class="secret-header">
-            <h2>🔒 Bóveda de Fórmulas</h2>
-            <button onclick="closeVault()" class="btn-close">X</button>
-        </div>
-        <div class="formulas-list" id="formulas-container">
-            <!-- Aquí se inyectan las fórmulas desde el JS -->
-        </div>
+    <p id="formStatus" class="form-status" role="status" aria-live="polite"></p>
+    <div class="form-actions">
+      <button id="cancelFormula" class="btn-quiet" type="button">Cancelar</button>
+      <button class="btn-primary" type="submit">Guardar fórmula</button>
     </div>
+  </form>
 
-    <!-- ENLACE AL JS -->
-    <script src="app.js"></script>
-    
-    <script>
-        // Registrar el Service Worker para PWA
-        if ('serviceWorker' in navigator) {
-            navigator.serviceWorker.register('sw.js')
-            .then(reg => console.log('SW registrado'))
-            .catch(err => console.log('Error SW:', err));
-        }
-    </script>
+  <div id="formulaList" class="formulas-list" aria-live="polite"></div>
+</div>
+
+<script>
+'use strict';
+
+/* ┌─────────────────────────────────────────────────────────────────┐
+   │ BLOQUE EDITABLE: escribe aquí tus fórmulas permanentes.          │
+   │ Copia la estructura del ejemplo, sustituye los textos y guarda.  │
+   └─────────────────────────────────────────────────────────────────┘ */
+const FORMULAS = [
+  {
+    title: 'EJERCICIO 1: Variación del PIB',
+    formula: `Datos:
+• PIB 2024 = 840 mil millones €
+• PIB 2025 = 861 mil millones €
+
+a) Variación absoluta:
+Valor nuevo − Valor antiguo
+861 − 840 = 21 mil millones de euros
+
+b) Variación porcentual:
+[(Valor nuevo − Valor antiguo) / Valor antiguo] × 100
+[(861 − 840) / 840] × 100 = 2,5 %
+
+c) PIB del año 2023 (creció un 5 % entre 2023 y 2024):
+1,05 × x = 840
+x = 840 / 1,05 = 800 mil millones de euros`,
+    note: 'Ejemplo resuelto de variación absoluta, porcentual y cálculo inverso.'
+  },
+  {
+    title: 'EJERCICIO 2: Tabla de inversiones',
+    formula: `Fórmulas:
+• Total obtenido = Capital inicial + Intereses (o Precio de venta + Dividendos)
+• Rentabilidad (%) = [(Total obtenido − Cantidad inicial) / Cantidad inicial] × 100
+
+1) RENTA FIJA (Inicial: 12.000 € | Intereses: 360 €):
+• Total obtenido: 12.000 + 360 = 12.360 €
+• Rentabilidad: [(12.360 − 12.000) / 12.000] × 100 = 3 %
+
+2) RENTA VARIABLE (Inicial: 6.000 € | Dividendos: 150 € | Venta: 5.700 €):
+• Total obtenido: 5.700 + 150 = 5.850 €
+• Rentabilidad: [(5.850 − 6.000) / 6.000] × 100 = −2,5 %
+
+3) FONDO DE INVERSIÓN (Inicial: 16.000 € | Venta: 19.200 €):
+• Total obtenido: 19.200 €
+• Rentabilidad: [(19.200 − 16.000) / 16.000] × 100 = 20 %`,
+    note: 'Fórmulas y ejemplos de renta fija, renta variable y fondos.'
+  },
+  {
+    title: 'EJERCICIO 3: Los 4 consejos (Tema 3)',
+    formula: `1. No a la banca tradicional; comparar banca online o neobancos.
+2. Débito > crédito > crédito aplazado (peligroso).
+3. Una tarjeta monedero o virtual puede ser útil.
+4. Ahorrar de forma constante desde joven.
+
+Nota: añadir aquí las cuatro lecciones financieras del Tema 4 de los apuntes.`,
+    note: 'Apuntes incluidos en el archivo que enviaste.'
+  },
+  {
+    title: 'Test: preguntas filtradas',
+    formula: `• Dinero disponible día a día/recibos → A. Una cuenta corriente
+• Problema del trueque → B. Doble coincidencia de deseos
+• En un préstamo, prestatario es → C. Quien recibe el dinero y lo devuelve con intereses
+• Forma eficaz de ahorrar → D. Preahorrar al principio de mes (10–25 %) de forma automática
+• En un seguro, la póliza es → B. Documento que recoge el contrato y condiciones
+• Presupuesto correcto → C. Ingresos cubren gastos y partida de ahorro
+• Dinero fiat/fiduciario → C. Basado en confianza y banco central
+• Problema de las pensiones → A. Envejecimiento de la población
+• Supervisión de la bolsa online en España → B. La CNMV
+• Ahorradores en el sistema financiero → C. Agentes con capacidad de financiación
+• Compras por internet → B. Tarjeta monedero o virtual
+• Tarjeta de crédito → D. Pago ahora y el banco cobra más tarde
+• Comparar hipotecas o préstamos → D. La TAE
+• Ganar dinero con acciones → B. Venderlas más caras y cobrar dividendos
+• Perfil muy conservador → D. Fondo con peso elevado de renta fija`,
+    note: 'Respuestas de repaso incluidas en el archivo que enviaste.'
+  }
+];
+
+// Código de acceso a la bóveda. Cámbialo aquí si quieres otro.
+const MEMORY_CODE = '123';
+const USER_FORMULAS_KEY = 'calculadora.formulas.v1';
+const MAX_INPUT_LENGTH = 48;
+
+/* ── Referencias DOM ── */
+const display = document.getElementById('result');
+const historyDisplay = document.getElementById('history');
+const calculatorView = document.getElementById('calculator-screen');
+const secretView = document.getElementById('secret-screen');
+const closeVaultButton = document.getElementById('closeVault');
+const formulaSearch = document.getElementById('formulaSearch');
+const formulaList = document.getElementById('formulaList');
+const formulaForm = document.getElementById('formulaForm');
+const showFormulaFormButton = document.getElementById('showFormulaForm');
+const formStatus = document.getElementById('formStatus');
+
+/* ── Estado ── */
+let expression = '0';
+let replaceOnDigit = false;
+let userFormulas = loadUserFormulas();
+
+/* ══════════ UTILIDADES ══════════ */
+function safeText(value, limit) {
+  return typeof value === 'string' ? value.trim().slice(0, limit) : '';
+}
+
+function loadUserFormulas() {
+  try {
+    const saved = JSON.parse(localStorage.getItem(USER_FORMULAS_KEY) || '[]');
+    if (!Array.isArray(saved)) return [];
+    return saved.slice(0, 100).map((entry, index) => ({
+      id: safeText(entry && entry.id, 100) || `saved-${index}`,
+      title: safeText(entry && entry.title, 80),
+      formula: safeText(entry && entry.formula, 240),
+      note: safeText(entry && entry.note, 240)
+    })).filter(entry => entry.title && entry.formula);
+  } catch {
+    return [];
+  }
+}
+
+function persistUserFormulas() {
+  try {
+    localStorage.setItem(USER_FORMULAS_KEY, JSON.stringify(userFormulas));
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+function formatNumber(value) {
+  if (!Number.isFinite(value)) throw new Error('Resultado no válido');
+  const rounded = Number(value.toPrecision(12));
+  return String(Object.is(rounded, -0) ? 0 : rounded);
+}
+
+function renderDisplay(error = false) {
+  display.textContent = expression;
+  display.classList.toggle('is-error', error);
+  historyDisplay.textContent = '';
+}
+
+/* ══════════ NAVEGACIÓN BÓVEDA ══════════ */
+function openVault() {
+  calculatorView.classList.add('hidden');
+  secretView.classList.remove('hidden');
+  formulaSearch.value = '';
+  renderFormulas();
+  closeVaultButton.focus({ preventScroll: true });
+}
+
+function closeVault() {
+  secretView.classList.add('hidden');
+  calculatorView.classList.remove('hidden');
+  expression = '0';
+  replaceOnDigit = false;
+  renderDisplay();
+  document.querySelector('[data-action="clear"]').focus({ preventScroll: true });
+}
+
+function checkMemoryCode() {
+  if (expression !== MEMORY_CODE) return false;
+  expression = '0';
+  replaceOnDigit = false;
+  renderDisplay();
+  openVault();
+  return true;
+}
+
+/* ══════════ LÓGICA CALCULADORA ══════════ */
+function appendDigit(digit) {
+  if (replaceOnDigit || expression === '0' || expression === 'Error') {
+    expression = digit;
+    replaceOnDigit = false;
+  } else if (expression.length < MAX_INPUT_LENGTH) {
+    expression += digit;
+  }
+  renderDisplay();
+  checkMemoryCode();
+}
+
+function appendDecimal() {
+  if (replaceOnDigit || expression === 'Error') {
+    expression = '0.';
+    replaceOnDigit = false;
+    renderDisplay();
+    return;
+  }
+  if (expression.length >= MAX_INPUT_LENGTH) return;
+  if (expression.endsWith(')')) expression += '*0.';
+  else {
+    const boundary = Math.max(
+      expression.lastIndexOf('+'),
+      expression.lastIndexOf('*'),
+      expression.lastIndexOf('/'),
+      expression.lastIndexOf('('),
+      expression.lastIndexOf(')')
+    );
+    const currentNumber = expression.slice(boundary + 1);
+    if (currentNumber.includes('.')) return;
+    if (!currentNumber || currentNumber === '-') expression += '0.';
+    else expression += '.';
+  }
+  renderDisplay();
+}
+
+function appendOperator(operator) {
+  if (replaceOnDigit) replaceOnDigit = false;
+  if (expression === 'Error') expression = '0';
+  const last = expression.slice(-1);
+  if (operator === '-' && (expression === '0' || /[+*/(]$/.test(expression))) {
+    if (expression.length < MAX_INPUT_LENGTH) expression += '-';
+  } else if (/[+\-*/]$/.test(expression)) {
+    expression = expression.slice(0, -1) + operator;
+  } else if (expression === '0' && operator !== '-') {
+    return;
+  } else if (/[0-9)]/.test(last) && expression.length < MAX_INPUT_LENGTH) {
+    expression += operator;
+  }
+  renderDisplay();
+}
+
+function appendParenthesis() {
+  if (replaceOnDigit || expression === 'Error') {
+    expression = '0';
+    replaceOnDigit = false;
+  }
+  const opens = (expression.match(/\(/g) || []).length;
+  const closes = (expression.match(/\)/g) || []).length;
+  const last = expression.slice(-1);
+  if (opens > closes && /[0-9)]/.test(last)) {
+    expression += ')';
+  } else if (expression === '0') {
+    expression = '(';
+  } else if (/[0-9)]/.test(last)) {
+    expression += '*(';
+  } else if (/[+\-*/(]$/.test(expression) && expression.length < MAX_INPUT_LENGTH) {
+    expression += '(';
+  }
+  renderDisplay();
+}
+
+function applyPercent() {
+  try {
+    expression = formatNumber(evaluateExpression(expression) / 100);
+    replaceOnDigit = true;
+    renderDisplay();
+  } catch (error) {
+    display.textContent = error instanceof Error ? error.message : 'Revisa la operación';
+    display.classList.add('is-error');
+    replaceOnDigit = true;
+  }
+}
+
+function toggleSign() {
+  if (expression === '0' || expression === 'Error') return;
+  if (expression.endsWith(')')) {
+    expression = `-(${expression})`;
+  } else {
+    const match = expression.match(/^(.*?)(-?(?:\d+(?:\.\d*)?|\.\d+))$/);
+    if (!match) return;
+    const [, prefix, number] = match;
+    expression = prefix + (number.startsWith('-') ? number.slice(1) : `-${number}`);
+  }
+  renderDisplay();
+}
+
+function backspace() {
+  if (replaceOnDigit || expression === 'Error' || expression.length <= 1) {
+    expression = '0';
+    replaceOnDigit = false;
+  } else {
+    expression = expression.slice(0, -1);
+  }
+  renderDisplay();
+}
+
+function clearAll() {
+  expression = '0';
+  replaceOnDigit = false;
+  renderDisplay();
+}
+
+/* ── Parser de expresiones (sin eval) ── */
+function evaluateExpression(source) {
+  const tokens = source.match(/\d+(?:\.\d*)?|\.\d+|[()+\-*/]/g) || [];
+  if (!tokens.length || tokens.join('') !== source) throw new Error('Revisa la operación');
+  let position = 0;
+
+  function parseExpression() {
+    let value = parseTerm();
+    while (tokens[position] === '+' || tokens[position] === '-') {
+      const operator = tokens[position++];
+      const right = parseTerm();
+      value = operator === '+' ? value + right : value - right;
+    }
+    return value;
+  }
+
+  function parseTerm() {
+    let value = parseFactor();
+    while (tokens[position] === '*' || tokens[position] === '/') {
+      const operator = tokens[position++];
+      const right = parseFactor();
+      if (operator === '/' && right === 0) throw new Error('No se puede dividir por cero');
+      value = operator === '*' ? value * right : value / right;
+    }
+    return value;
+  }
+
+  function parseFactor() {
+    const token = tokens[position];
+    if (token === '+' || token === '-') {
+      position += 1;
+      const value = parseFactor();
+      return token === '-' ? -value : value;
+    }
+    if (token === '(') {
+      position += 1;
+      const value = parseExpression();
+      if (tokens[position] !== ')') throw new Error('Falta cerrar un paréntesis');
+      position += 1;
+      return value;
+    }
+    if (typeof token === 'string' && /^(?:\d+(?:\.\d*)?|\.\d+)$/.test(token)) {
+      position += 1;
+      return Number(token);
+    }
+    throw new Error('Revisa la operación');
+  }
+
+  const result = parseExpression();
+  if (position !== tokens.length) throw new Error('Revisa la operación');
+  return result;
+}
+
+function calculate() {
+  try {
+    expression = formatNumber(evaluateExpression(expression));
+    replaceOnDigit = true;
+    renderDisplay();
+  } catch (error) {
+    display.textContent = error instanceof Error ? error.message : 'Revisa la operación';
+    display.classList.add('is-error');
+    replaceOnDigit = true;
+  }
+}
+
+function handleCalculatorButton(button) {
+  const { action, value } = button.dataset;
+  if (action === 'clear') clearAll();
+  else if (action === 'backspace') backspace();
+  else if (action === 'percent') applyPercent();
+  else if (action === 'sign') toggleSign();
+  else if (action === 'decimal') appendDecimal();
+  else if (action === 'paren') appendParenthesis();
+  else if (action === 'equals') calculate();
+  else if (/^\d$/.test(value || '')) appendDigit(value);
+  else if (value === '(') appendParenthesis();
+  else if (value === '+' || value === '-' || value === '*' || value === '/') appendOperator(value);
+}
+
+/* ══════════ EVENTOS CALCULADORA ══════════ */
+document.querySelector('.keypad').addEventListener('click', event => {
+  const button = event.target.closest('button');
+  if (button) handleCalculatorButton(button);
+});
+
+document.addEventListener('keydown', event => {
+  if (!secretView.classList.contains('hidden')) {
+    if (event.key === 'Escape') closeVault();
+    return;
+  }
+  if (event.target instanceof HTMLElement && event.target.matches('input, textarea, select, [contenteditable="true"]')) return;
+  if (/^\d$/.test(event.key)) {
+    event.preventDefault();
+    appendDigit(event.key);
+  } else if (event.key === '.') {
+    event.preventDefault();
+    appendDecimal();
+  } else if (event.key === '%') {
+    event.preventDefault();
+    applyPercent();
+  } else if (['+', '-', '*', '/'].includes(event.key)) {
+    event.preventDefault();
+    appendOperator(event.key);
+  } else if (event.key === '(' || event.key === ')') {
+    event.preventDefault();
+    appendParenthesis();
+  } else if (event.key === 'Enter' || event.key === '=') {
+    event.preventDefault();
+    calculate();
+  } else if (event.key === 'Backspace') {
+    event.preventDefault();
+    backspace();
+  } else if (event.key === 'Escape') {
+    clearAll();
+  }
+});
+
+/* ══════════ RENDERIZADO DE FÓRMULAS ══════════ */
+function normalizeCodeFormula(entry, index) {
+  return {
+    id: `code-${index}`,
+    title: safeText(entry && entry.title, 120),
+    formula: safeText(entry && entry.formula, 8000),
+    note: safeText(entry && entry.note, 2000),
+    origin: 'En el código',
+    deletable: false
+  };
+}
+
+function makeElement(tag, className, text) {
+  const element = document.createElement(tag);
+  if (className) element.className = className;
+  if (text !== undefined) element.textContent = text;
+  return element;
+}
+
+function createFormulaCard(item) {
+  const card = makeElement('article', 'note-card' + (item.deletable ? ' local' : ''));
+
+  const titleRow = document.createElement('div');
+  titleRow.style.display = 'flex';
+  titleRow.style.justifyContent = 'space-between';
+  titleRow.style.alignItems = 'flex-start';
+  titleRow.style.gap = '10px';
+
+  const nameWrap = document.createElement('div');
+  nameWrap.append(makeElement('h3', '', item.title));
+  nameWrap.append(makeElement('span', 'note-origin', item.origin));
+  titleRow.append(nameWrap);
+
+  if (item.deletable) {
+    const remove = makeElement('button', 'delete-formula', 'Quitar');
+    remove.type = 'button';
+    remove.setAttribute('aria-label', `Quitar ${item.title} de la memoria local`);
+    remove.addEventListener('click', () => {
+      userFormulas = userFormulas.filter(formula => formula.id !== item.id);
+      persistUserFormulas();
+      renderFormulas();
+    });
+    titleRow.append(remove);
+  }
+
+  card.append(titleRow);
+  card.append(makeElement('p', '', item.formula));
+  if (item.note) {
+    card.append(makeElement('div', 'note-meta', item.note));
+  }
+  return card;
+}
+
+function renderFormulas() {
+  formulaList.replaceChildren();
+  const codeFormulas = Array.isArray(FORMULAS)
+    ? FORMULAS.slice(0, 100).map(normalizeCodeFormula).filter(item => item.title && item.formula)
+    : [];
+  const localFormulas = userFormulas.map(item => ({
+    ...item,
+    origin: 'Guardada en este dispositivo',
+    deletable: true
+  }));
+  const query = formulaSearch.value.trim().toLocaleLowerCase('es');
+  const all = [...codeFormulas, ...localFormulas];
+  const visible = all.filter(item =>
+    `${item.title} ${item.formula} ${item.note}`.toLocaleLowerCase('es').includes(query)
+  );
+
+  if (!visible.length) {
+    const empty = makeElement('div', 'empty-state');
+    if (!all.length) {
+      empty.append(makeElement('strong', '', 'Tu memoria está lista.'));
+      empty.append(makeElement('p', '', 'Añade fórmulas permanentes en el bloque FORMULAS del código, o guárdalas aquí con el botón “Añadir”.'));
+    } else {
+      empty.append(makeElement('strong', '', 'No encontramos esa fórmula.'));
+      empty.append(makeElement('p', '', 'Prueba con otra palabra o borra la búsqueda.'));
+    }
+    formulaList.append(empty);
+    return;
+  }
+  for (const item of visible) formulaList.append(createFormulaCard(item));
+}
+
+/* ══════════ FORMULARIO ══════════ */
+formulaSearch.addEventListener('input', renderFormulas);
+closeVaultButton.addEventListener('click', closeVault);
+
+showFormulaFormButton.addEventListener('click', () => {
+  formulaForm.hidden = false;
+  formStatus.textContent = '';
+  document.getElementById('formulaTitle').focus();
+});
+
+document.getElementById('cancelFormula').addEventListener('click', () => {
+  formulaForm.reset();
+  formulaForm.hidden = true;
+  formStatus.textContent = '';
+  showFormulaFormButton.focus();
+});
+
+formulaForm.addEventListener('submit', event => {
+  event.preventDefault();
+  const data = new FormData(formulaForm);
+  const title = safeText(data.get('title'), 80);
+  const formula = safeText(data.get('formula'), 240);
+  const note = safeText(data.get('note'), 240);
+
+  if (!title || !formula) {
+    formStatus.textContent = 'Escribe un nombre y una fórmula.';
+    return;
+  }
+  if (userFormulas.length >= 100) {
+    formStatus.textContent = 'La memoria local ha llegado a 100 fórmulas.';
+    return;
+  }
+
+  userFormulas.unshift({
+    id: globalThis.crypto && typeof globalThis.crypto.randomUUID === 'function'
+      ? globalThis.crypto.randomUUID()
+      : `formula-${Date.now()}-${Math.random().toString(16).slice(2)}`,
+    title,
+    formula,
+    note
+  });
+
+  const stored = persistUserFormulas();
+  formulaForm.reset();
+  formulaForm.hidden = true;
+  formStatus.textContent = '';
+  renderFormulas();
+
+  if (!stored) {
+    formStatus.textContent = 'La fórmula aparece ahora, pero el navegador no permitió guardarla. Revisa el almacenamiento local.';
+    formulaForm.hidden = false;
+  } else {
+    showFormulaFormButton.focus();
+  }
+});
+
+/* ══════════ SERVICE WORKER ══════════ */
+if ('serviceWorker' in navigator) {
+  window.addEventListener('load', () => {
+    navigator.serviceWorker.register('/sw.js').catch(() => {
+      // El servicio sin conexión se activa al abrir la app desde un origen seguro.
+    });
+  }, { once: true });
+}
+
+/* ══════════ INICIO ══════════ */
+renderDisplay();
+</script>
 </body>
 </html>
